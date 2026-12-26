@@ -222,7 +222,7 @@ Só necessário se quiser o botão "Continuar com Google". Sem ele, o app funcio
    Se perguntar para criar o projeto, responda **Yes**. Copie o **projectId** (formato `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`).
 3. Abra **`eas.json`** e troque os dois textos "COLOQUE-AQUI…" em `build → base → env`:
    ```json
-   "EXPO_PUBLIC_API_URL": "https://conecta-barra-api.onrender.com",
+   "EXPO_PUBLIC_API_URL": "https://conecta-barra.onrender.com",
    "EXPO_PUBLIC_EAS_PROJECT_ID": "o-projectId-copiado"
    ```
    O endereço é o do Render (passo 4), **sem barra no final e com `https://`**.
