@@ -15,6 +15,8 @@ import { enqueueOfflineMutation } from "@/lib/offline-cache";
 import { REQUEST_CATEGORIES, type RequestCategory } from "@/shared/categories";
 import { composeAddress } from "@/shared/neighborhoods";
 import { AddressFields, emptyAddress, isAddressComplete, type AddressValue } from "@/components/address-fields";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { ProgressSteps } from "@/components/interactive";
 import { SelectionField } from "@/components/selection-field";
 import { createClientOperationId, withUploadRetries } from "@/lib/resilient-upload";
 
@@ -34,10 +36,12 @@ export default function NewRequestScreen() {
     setAddr({ cep: me.data.cep ?? "", street: me.data.street ?? "", number: me.data.number ?? "", complement: me.data.complement ?? "", neighborhood: me.data.neighborhood ?? "" });
     setPrefilled(true);
   }, [me.data, prefilled]);
-  const [referencePoint, setReferencePoint] = useState("");
+  const [referencePoint, setReferencePoint] = useState(""); const [step,setStep]=useState(0);
+ useEffect(()=>{AsyncStorage.getItem("request-draft").then(v=>{if(v){try{const d=JSON.parse(v);setCategory(d.category??"lighting");setDescription(d.description??"");setReferencePoint(d.referencePoint??"")}catch{}}})},[]);
+ useEffect(()=>{AsyncStorage.setItem("request-draft",JSON.stringify({category,description,referencePoint}))},[category,description,referencePoint]);
   const [photo, setPhoto] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [clientOperationId] = useState(() => createClientOperationId("request"));
-  const createMutation = trpc.requests.create.useMutation({ onSuccess: () => { Alert.alert("Solicitação enviada", "O registro foi salvo e poderá ser acompanhado pelo aplicativo."); router.back(); } });
+  const createMutation = trpc.requests.create.useMutation({ onSuccess: () => { AsyncStorage.removeItem("request-draft"); Alert.alert("✅ Solicitação enviada", "O registro foi salvo e poderá ser acompanhado pelo aplicativo."); router.back(); } });
 
   const choosePhoto = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsEditing: true, quality: 0.78 });
@@ -78,14 +82,14 @@ export default function NewRequestScreen() {
     <ScreenContainer className="px-5 pt-4" containerClassName="bg-background">
       <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets contentContainerStyle={styles.content}>
         <Text style={[styles.title, { color: colors.foreground }]}>Nova solicitação</Text>
-        <Text style={[styles.intro, { color: colors.muted }]}>Conte o que aconteceu. A gestão acompanhará o registro com você.</Text>
+        <Text style={[styles.intro, { color: colors.muted }]}>Conte o que aconteceu. A gestão acompanhará o registro com você.</Text><ProgressSteps step={step} total={3} label={["O problema","Local e foto","Revisar e enviar"][step]}/>
 
-        <Text style={[styles.label, { color: colors.foreground }]}>Tipo de problema</Text>
+        {step===0 && <><Text style={[styles.label, { color: colors.foreground }]}>Tipo de problema</Text>
         <SelectionField value={category} options={categories.map(([value, emoji, label]) => ({ value, label: `${emoji} ${label}` }))} onChange={setCategory} title="Selecione o tipo de problema" placeholder="Escolha uma categoria" accessibilityLabel="Selecionar tipo de problema" />
 
         <Text style={[styles.label, { color: colors.foreground }]}>Descrição do problema</Text>
         <TextInput value={description} onChangeText={setDescription} placeholder="Descreva o que precisa ser resolvido" placeholderTextColor={colors.muted} multiline style={[styles.input, styles.textarea, { color: colors.foreground, backgroundColor: colors.surface, borderColor: colors.border }]} />
-        <Text style={[styles.label, { color: colors.foreground }]}>Local do problema</Text>
+        </>}{step===1 && <><Text style={[styles.label, { color: colors.foreground }]}>Local do problema</Text>
         <AddressFields value={addr} onChange={setAddr} />
         <Text style={[styles.label, { color: colors.foreground }]}>Ponto de referência <Text style={{ color: colors.muted, fontWeight: "400" }}>(opcional)</Text></Text>
         <TextInput value={referencePoint} onChangeText={setReferencePoint} placeholder="Ex.: próximo à praça" placeholderTextColor={colors.muted} style={[styles.input, { color: colors.foreground, backgroundColor: colors.surface, borderColor: colors.border }]} />
@@ -94,7 +98,7 @@ export default function NewRequestScreen() {
         <Pressable onPress={choosePhoto} style={({ pressed }) => [styles.photoButton, { borderColor: colors.primary, backgroundColor: colors.primary + "10" }, pressed && styles.pressed]}><Text style={[styles.photoButtonText, { color: colors.primary }]}>{photo ? "Trocar foto" : "Adicionar foto do celular"}</Text></Pressable>
         {photo?.uri && <Image source={{ uri: photo.uri }} style={styles.preview} />}
 
-        <Pressable disabled={createMutation.isPending} onPress={submit} style={({ pressed }) => [styles.submit, { backgroundColor: colors.primary }, (pressed || createMutation.isPending) && styles.pressed]}><Text style={styles.submitText}>{createMutation.isPending ? "Enviando…" : "Enviar solicitação"}</Text></Pressable>
+        </>}{step===2 && <Text style={{color:colors.muted}}>Revise categoria, descrição, endereço e foto antes de enviar. Rascunho salvo automaticamente.</Text>}<Pressable onPress={()=>setStep(step<2?step+1:step)} style={[styles.photoButton,{borderColor:colors.primary}]}><Text style={{color:colors.primary,fontWeight:"900"}}>{step<2?"Continuar →":"Pronto para enviar ✓"}</Text></Pressable>{step>0 && <Pressable onPress={()=>setStep(step-1)}><Text style={{color:colors.muted,fontWeight:"800",textAlign:"center"}}>← Voltar</Text></Pressable>}<Pressable disabled={createMutation.isPending || step<2} onPress={submit} style={({ pressed }) => [styles.submit, { backgroundColor: colors.primary }, (pressed || createMutation.isPending) && styles.pressed]}><Text style={styles.submitText}>{createMutation.isPending ? "Enviando…" : "Enviar solicitação"}</Text></Pressable>
       </ScrollView>
     </ScreenContainer>
   );

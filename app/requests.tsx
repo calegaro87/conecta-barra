@@ -13,6 +13,8 @@ import { useColors } from "@/hooks/use-colors";
 import { ResidentAccessLoading, useResidentAccess } from "@/hooks/use-resident-access";
 import { trpc } from "@/lib/trpc";
 import { CATEGORY_LABELS as categoryLabels, STATUS_LABELS as statusLabels, requestProtocol, type RequestCategory } from "@/shared/categories";
+import { ProgressSteps } from "@/components/interactive";
+import { SkeletonCard } from "@/components/ui-kit";
 import { SelectionField } from "@/components/selection-field";
 
 const categories = Object.entries(categoryLabels) as [string, string][];
@@ -120,7 +122,7 @@ export default function RequestsScreen() {
 
               {step >= 0 && !isEditing && (
                 <View style={styles.stepper} accessibilityLabel={`Etapa ${step + 1} de ${STEPS.length}`}>
-                  {STEPS.map((s, i) => <View key={s} style={[styles.stepBar, { backgroundColor: i <= step ? colors.primary : colors.border }]} />)}
+                  <ProgressSteps step={step} total={STEPS.length} label={statusLabels[item.status] ?? item.status}/>
                 </View>
               )}
 
