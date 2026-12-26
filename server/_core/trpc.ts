@@ -2,6 +2,7 @@ import { NOT_ADMIN_ERR_MSG, UNAUTHED_ERR_MSG } from "../../shared/const.js";
 import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import type { TrpcContext } from "./context";
+import { getResidentCredentialByUserId } from "../db";
 
 const t = initTRPC.context<TrpcContext>().create({
   transformer: superjson,
@@ -34,6 +35,8 @@ export const adminProcedure = t.procedure.use(
     if (!ctx.user || ctx.user.role !== "admin") {
       throw new TRPCError({ code: "FORBIDDEN", message: NOT_ADMIN_ERR_MSG });
     }
+    const credential = await getResidentCredentialByUserId(ctx.user.id);
+    if (credential?.mustChangePassword) throw new TRPCError({ code: "FORBIDDEN", message: "Troque a senha temporária no perfil antes de moderar." });
 
     return next({
       ctx: {

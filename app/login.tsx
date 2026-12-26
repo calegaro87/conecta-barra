@@ -78,7 +78,7 @@ export default function LoginScreen() {
       }
     }
     Alert.alert(message, `Olá, ${result.user.name ?? username}!`);
-    router.replace(result.user.role === "admin" ? "/admin" : profileComplete ? "/(tabs)" : "/(tabs)/profile");
+    router.replace((result as any).mustChangePassword ? "/(tabs)/profile" : result.user.role === "admin" ? "/admin" : profileComplete ? "/(tabs)" : "/(tabs)/profile");
   };
   const loginWithBiometric = async () => {
     if (biometricPending || Platform.OS === "web") return;

@@ -282,7 +282,7 @@ export const appRouter = router({
         const token = await sdk.signSession({ openId, appId: "conecta-barra", name: user.name ?? "Gestão" });
         await persistSession(user.id, token, ctx.req);
         ctx.res.cookie("app_session_id", token, getSessionCookieOptions(ctx.req));
-        return { user: publicUser(user), token };
+        return { user: publicUser(user), token, mustChangePassword: false };
       }
       const normalizedUsername = username.toLowerCase();
       const credential = await db.getResidentCredentialByUsername(normalizedUsername);
@@ -295,7 +295,7 @@ export const appRouter = router({
       const token = await sdk.signSession({ openId: user.openId, appId: "conecta-barra", name: user.name ?? input.username });
       await persistSession(user.id, token, ctx.req);
       ctx.res.cookie("app_session_id", token, getSessionCookieOptions(ctx.req));
-      return { user: publicUser(user), token };
+      return { user: publicUser(user), token, mustChangePassword: Boolean(credential.mustChangePassword) };
     }),
     /** Login Google com id_token obtido no aparelho (mantido por compatibilidade). O fluxo principal é o do servidor. */
     loginGoogle: publicProcedure.input(z.object({ idToken: z.string().min(100).max(8192) })).mutation(async ({ ctx, input }) => {
@@ -334,6 +334,7 @@ export const appRouter = router({
         emergencyContact: credentials?.emergencyContact ?? null,
         email: user.email ?? credentials?.email ?? null,
         profileComplete: user.role === "admin" ? true : isProfileComplete(credentials),
+        mustChangePassword: Boolean(credentials?.mustChangePassword),
       };
     }),
     updateAvatar: protectedProcedure.input(z.object({ photoDataBase64: z.string().min(100).max(4_194_304), photoContentType: z.enum(["image/jpeg", "image/png", "image/webp"]).default("image/jpeg") })).mutation(async ({ ctx, input }) => {
@@ -362,7 +363,7 @@ export const appRouter = router({
       await db.confirmPasswordChangeChallenge(challenge.id);
       return { success: true } as const;
     }),
-    changePassword: protectedProcedure.input(z.object({ currentPassword: z.string().min(1).max(128), newPassword: z.string().min(8).max(128), confirmationId: z.number().int().positive() })).mutation(async ({ ctx, input }) => { ensureApprovedResident(ctx.user); if (input.currentPassword === input.newPassword) throw new TRPCError({ code: "BAD_REQUEST", message: "A nova senha precisa ser diferente da atual." }); const isAdminUser = ctx.user.role === "admin"; const currentHash = await db.getResidentPasswordHash(ctx.user.id); const currentOk = currentHash ? await verifyPassword(input.currentPassword, currentHash) : isAdminUser ? safeEqual(input.currentPassword, ENV.adminPassword) : false; if (!currentOk) throw new TRPCError({ code: "UNAUTHORIZED", message: "A senha atual está incorreta." }); const confirmation = await db.getPasswordChangeChallenge(ctx.user.id, input.confirmationId); if (!confirmation || !confirmation.confirmedAt || confirmation.usedAt || confirmation.expiresAt.getTime() <= Date.now()) throw new TRPCError({ code: "BAD_REQUEST", message: "Confirme a identidade novamente antes de trocar a senha." }); if (isAdminUser) await db.setAdminPasswordHash(ctx.user.id, ENV.adminUsername || "gestao", await hashPassword(input.newPassword)); else await db.updateResidentPassword(ctx.user.id, await hashPassword(input.newPassword)); await db.consumePasswordChangeChallenge(confirmation.id); return { success: true } as const; }),
+    changePassword: protectedProcedure.input(z.object({ currentPassword: z.string().min(1).max(128), newPassword: z.string().min(8).max(128), confirmationId: z.number().int().positive() })).mutation(async ({ ctx, input }) => { ensureApprovedResident(ctx.user); if (input.currentPassword === input.newPassword) throw new TRPCError({ code: "BAD_REQUEST", message: "A nova senha precisa ser diferente da atual." }); const isAdminUser = ctx.user.role === "admin"; const currentHash = await db.getResidentPasswordHash(ctx.user.id); const currentOk = currentHash ? await verifyPassword(input.currentPassword, currentHash) : isAdminUser ? safeEqual(input.currentPassword, ENV.adminPassword) : false; if (!currentOk) throw new TRPCError({ code: "UNAUTHORIZED", message: "A senha atual está incorreta." }); const confirmation = await db.getPasswordChangeChallenge(ctx.user.id, input.confirmationId); if (!confirmation || !confirmation.confirmedAt || confirmation.usedAt || confirmation.expiresAt.getTime() <= Date.now()) throw new TRPCError({ code: "BAD_REQUEST", message: "Confirme a identidade novamente antes de trocar a senha." }); if (ctx.user.openId === db.ADMIN_OPEN_ID) await db.setAdminPasswordHash(ctx.user.id, ENV.adminUsername || "gestao", await hashPassword(input.newPassword)); else await db.updateResidentPassword(ctx.user.id, await hashPassword(input.newPassword)); await db.consumePasswordChangeChallenge(confirmation.id); return { success: true } as const; }),
     logout: publicProcedure.input(z.object({ pushToken: z.string().max(512).optional() }).optional()).mutation(async ({ ctx, input }) => {
       // Remove o token de push deste aparelho: sem isso, quem saiu da conta continuava recebendo notificações dela.
       if (ctx.user && input?.pushToken) await db.deleteNotificationToken(ctx.user.id, input.pushToken).catch(() => undefined);

@@ -948,7 +948,7 @@ export async function consumePasswordChangeChallenge(id: number) {
 export async function updateResidentPassword(userId: number, passwordHash: string) {
   const database = await getDb();
   if (!database) throw new Error("Database not available");
-  await database.update(residentCredentials).set({ passwordHash }).where(eq(residentCredentials.userId, userId));
+  await database.update(residentCredentials).set({ passwordHash, mustChangePassword: false }).where(eq(residentCredentials.userId, userId));
 }
 
 export async function createPasswordResetCode(data: typeof passwordResetCodes.$inferInsert) {
@@ -1228,7 +1228,7 @@ export async function setAdminPasswordHash(userId: number, username: string, pas
   const database = await getDb();
   if (!database) throw new Error("Database not available");
   const existing = await database.select({ id: residentCredentials.id }).from(residentCredentials).where(eq(residentCredentials.userId, userId)).limit(1);
-  if (existing[0]) await database.update(residentCredentials).set({ passwordHash }).where(eq(residentCredentials.userId, userId));
+  if (existing[0]) await database.update(residentCredentials).set({ passwordHash, mustChangePassword: false }).where(eq(residentCredentials.userId, userId));
   else await createResidentCredential({ userId, username: `admin:${username}`.slice(0, 64), passwordHash, phone: "-", sex: "prefer_not_to_say" });
 }
 
