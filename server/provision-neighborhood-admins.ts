@@ -29,8 +29,10 @@ export async function provisionNeighborhoodAdminsFromEnv() {
     const credential = await db.getResidentCredentialByUsername(item.username);
     if (credential) {
       existing += 1;
-      // Conta criada antes com outra senha temporária: sincroniza enquanto não foi trocada.
-      if (credential.mustChangePassword) {
+      // Contas presidente.* listadas: sincroniza a senha temporária sempre,
+      // mesmo se mustChangePassword estiver false (criadas antes da coluna),
+      // e marca troca obrigatória no primeiro acesso.
+      if (item.username.startsWith("presidente.")) {
         await db.updateTemporaryResidentPassword(credential.userId, await hashPassword(item.password));
         updated += 1;
       }
