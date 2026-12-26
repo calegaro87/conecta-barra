@@ -32,6 +32,35 @@ import { openFields, sealFields } from "./_core/field-encryption";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 let _pool: ReturnType<typeof createPool> | null = null;
+let _ensureMustChangeColumn: Promise<void> | null = null;
+
+/**
+ * A migration drizzle/0003 não roda sozinha no deploy (start:server não chama
+ * db:push), então garante a coluna mustChangePassword no primeiro uso do
+ * banco. Idempotente: só altera se a coluna ainda não existir. Sem isso,
+ * qualquer consulta em resident_credentials falha com "Unknown column" e
+ * login/provisionamento dos admins de bairro quebram em produção.
+ */
+async function ensureMustChangePasswordColumn(): Promise<void> {
+  if (!_pool) return;
+  if (!_ensureMustChangeColumn) {
+    const pool = _pool;
+    _ensureMustChangeColumn = (async () => {
+      const [rows] = await pool.query(
+        "SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'resident_credentials' AND COLUMN_NAME = 'mustChangePassword'",
+      );
+      const exists = Number((rows as Array<{ n?: number }>)[0]?.n ?? 0) > 0;
+      if (!exists) {
+        await pool.query("ALTER TABLE resident_credentials ADD COLUMN mustChangePassword BOOLEAN NOT NULL DEFAULT FALSE");
+        console.log("[Database] coluna mustChangePassword criada em resident_credentials.");
+      }
+    })().catch((error) => {
+      _ensureMustChangeColumn = null; // permite tentar de novo na próxima chamada
+      throw error;
+    });
+  }
+  await _ensureMustChangeColumn;
+}
 
 function getInsertId(result: unknown) {
   const header = Array.isArray(result) ? result[0] : result;
@@ -77,6 +106,13 @@ export async function getDb() {
       console.warn("[Database] Failed to connect:", error);
       _pool = null;
       _db = null;
+    }
+  }
+  if (_db) {
+    try {
+      await ensureMustChangePasswordColumn();
+    } catch (error) {
+      console.warn("[Database] não foi possível garantir a coluna mustChangePassword:", error instanceof Error ? error.message : error);
     }
   }
   return _db;
