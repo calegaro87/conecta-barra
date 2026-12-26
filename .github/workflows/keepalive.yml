@@ -19,7 +19,7 @@ jobs:
     steps:
       - name: Acordar API
         env:
-          API_URL: ${{ vars.API_URL }}
+          API_URL: ${{ vars.API_URL || 'https://conecta-barra.onrender.com' }}
         run: |
           if [ -z "$API_URL" ]; then
             echo "::error::Variável API_URL não definida. Crie em Settings > Secrets and variables > Actions > Variables (veja GUIA-DE-IMPLANTACAO.md, passo 10)."

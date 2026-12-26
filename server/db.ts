@@ -288,7 +288,8 @@ export async function listNotificationRecipients(roles?: Array<"user" | "admin">
     .from(users).leftJoin(residentCredentials, eq(users.id, residentCredentials.userId)).where(roleCondition);
   return rows.filter((row) => {
     if (row.status === "blocked") return false;
-    if (!neighborhood || row.role === "admin") return true;
+    if (!neighborhood) return true;
+    if (row.role === "admin" && !row.neighborhood) return true; // conta oficial
     return normalizeName(row.neighborhood) === normalizeName(neighborhood);
   }).map(({ userId, role }) => ({ userId, role }));
 }
@@ -805,12 +806,15 @@ export async function deleteAdminAuditLogs(ids: number[]) {
   for (const id of ids) await deleteAdminAuditLog(id);
 }
 
-export async function listAdminAuditLogs(filters?: { targetUserId?: number; action?: string; limit?: number }) {
+export async function getSuggestionNeighborhood(id:number){ const d=await getDb(); if(!d) return null; const r=await d.select({neighborhood:suggestions.neighborhood}).from(suggestions).where(eq(suggestions.id,id)).limit(1); return r[0]?.neighborhood ?? null; }
+export async function getAnnouncementNeighborhood(id:number){ const d=await getDb(); if(!d) return null; const r=await d.select({neighborhood:announcements.neighborhood}).from(announcements).where(eq(announcements.id,id)).limit(1); return r[0]?.neighborhood ?? null; }
+export async function listAdminAuditLogs(filters?: { targetUserId?: number; action?: string; limit?: number; adminId?: number }) {
   const database = await getDb();
   if (!database) return [];
   const conditions = [];
   if (filters?.targetUserId) conditions.push(eq(adminAuditLogs.targetUserId, filters.targetUserId));
   if (filters?.action) conditions.push(eq(adminAuditLogs.action, filters.action));
+  if (filters?.adminId) conditions.push(eq(adminAuditLogs.adminId, filters.adminId));
   return database.select({
     id: adminAuditLogs.id,
     adminId: adminAuditLogs.adminId,
@@ -944,7 +948,7 @@ export async function consumePasswordChangeChallenge(id: number) {
 export async function updateResidentPassword(userId: number, passwordHash: string) {
   const database = await getDb();
   if (!database) throw new Error("Database not available");
-  await database.update(residentCredentials).set({ passwordHash }).where(eq(residentCredentials.userId, userId));
+  await database.update(residentCredentials).set({ passwordHash, mustChangePassword: false }).where(eq(residentCredentials.userId, userId));
 }
 
 export async function createPasswordResetCode(data: typeof passwordResetCodes.$inferInsert) {
@@ -1224,7 +1228,7 @@ export async function setAdminPasswordHash(userId: number, username: string, pas
   const database = await getDb();
   if (!database) throw new Error("Database not available");
   const existing = await database.select({ id: residentCredentials.id }).from(residentCredentials).where(eq(residentCredentials.userId, userId)).limit(1);
-  if (existing[0]) await database.update(residentCredentials).set({ passwordHash }).where(eq(residentCredentials.userId, userId));
+  if (existing[0]) await database.update(residentCredentials).set({ passwordHash, mustChangePassword: false }).where(eq(residentCredentials.userId, userId));
   else await createResidentCredential({ userId, username: `admin:${username}`.slice(0, 64), passwordHash, phone: "-", sex: "prefer_not_to_say" });
 }
 

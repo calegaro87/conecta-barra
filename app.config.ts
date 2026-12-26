@@ -33,7 +33,7 @@ const googleServicesFile = clean(process.env.GOOGLE_SERVICES_JSON) || (existsSyn
 const strict = process.env.EAS_BUILD === "true" || process.env.CONECTA_STRICT === "1";
 if (strict) {
   const problems: string[] = [];
-  if (!/^https:\/\/[^\s/]+/i.test(apiUrl)) problems.push("EXPO_PUBLIC_API_URL — endereço HTTPS do seu servidor (ex.: https://conecta-barra-api.onrender.com). Crie o servidor no Render (guia, passo 4) e coloque o endereço em eas.json → build → base → env.");
+  if (!/^https:\/\/[^\s/]+/i.test(apiUrl)) problems.push("EXPO_PUBLIC_API_URL — endereço HTTPS do seu servidor (ex.: https://conecta-barra.onrender.com). Crie o servidor no Render (guia, passo 4) e coloque o endereço em eas.json → build → base → env.");
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(projectId)) problems.push("EXPO_PUBLIC_EAS_PROJECT_ID — ID do projeto na SUA conta Expo. Rode `eas init` (guia, passo 9) e copie o ID para eas.json → build → base → env.");
   if (!googleServicesFile) problems.push("google-services.json — arquivo do SEU projeto Firebase (necessário para notificações push). Baixe em Firebase → Configurações do projeto → Seus apps → Android (guia, passo 7) e coloque na raiz do projeto.");
   if (problems.length) {
