@@ -22,6 +22,7 @@ import { GradientHeader } from "@/components/gradient-header";
 import { LiveBadge } from "@/components/realtime-provider";
 import { PrefeituraBadge } from "@/components/brand-logo";
 import { SelectionField } from "@/components/selection-field";
+import { AnimatedCounter } from "@/components/interactive";
 import { AdminDetailSheet, DetailEmpty, DetailRow } from "@/components/admin-detail-sheet";
 import { requestProtocol } from "@/shared/categories";
 
@@ -259,7 +260,7 @@ export default function AdminDashboard() {
           {metrics.map((metric) => (
               <Pressable key={metric.label} accessibilityRole="button" accessibilityLabel={`${metric.label}: ${metric.value}. Toque para ver as solicitações`} onPress={() => setDetail(metric.kind)} style={({ pressed }) => [styles.metric, { backgroundColor: toneColor(metric.tone) }, pressed && styles.pressed]}>
               <View style={[styles.metricIcon, { backgroundColor: "#FFFFFF30" }]}><IconSymbol name={metric.icon} size={19} color="#FFFFFF" /></View>
-              <Text style={[styles.metricValue, { color: "#FFFFFF" }]}>{metric.value}</Text>
+              <Text style={[styles.metricValue, { color: "#FFFFFF" }]}><AnimatedCounter value={Number(metric.value)||0} color="#FFFFFF"/></Text>
               <Text style={[styles.metricLabel, { color: "#FFFFFF" }]}>{metric.label} ›</Text>
             </Pressable>
           ))}

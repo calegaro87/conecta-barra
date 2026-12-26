@@ -7,6 +7,7 @@ import { ScreenContainer } from "@/components/screen-container";
 import { QueryState } from "@/components/query-state";
 import { useColors } from "@/hooks/use-colors";
 import { trpc } from "@/lib/trpc";
+import { SkeletonCard } from "@/components/ui-kit";
 import { PageHeader } from "@/components/page-header";
 
 const labels: Record<string, string> = { event: "Evento", notice: "Aviso", urgent: "Urgente", general: "Geral", civil_defense: "Defesa Civil" };
@@ -90,7 +91,7 @@ export default function AnnouncementsScreen() {
             </View>
           );
         }}
-        ListEmptyComponent={announcements.isLoading ? <QueryState colors={colors} loading compact loadingText="Carregando comunicados…" /> : announcements.error ? <QueryState colors={colors} loading={false} error={announcements.error} compact errorTitle="Não foi possível carregar os comunicados" onRetry={() => void announcements.refetch()} /> : <QueryState colors={colors} loading={false} empty compact emptyTitle="Nenhum comunicado publicado" emptyText="Os comunicados do Conecta Barra aparecerão aqui." />}
+        ListEmptyComponent={announcements.isLoading ? <SkeletonCard/> : announcements.error ? <QueryState colors={colors} loading={false} error={announcements.error} compact errorTitle="Não foi possível carregar os comunicados" onRetry={() => void announcements.refetch()} /> : <QueryState colors={colors} loading={false} empty compact emptyTitle="Nenhum comunicado publicado" emptyText="Os comunicados do Conecta Barra aparecerão aqui." />}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={data.length ? undefined : styles.emptyList}
       />
