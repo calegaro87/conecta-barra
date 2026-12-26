@@ -987,11 +987,11 @@ export async function updateResidentPassword(userId: number, passwordHash: strin
   await database.update(residentCredentials).set({ passwordHash, mustChangePassword: false }).where(eq(residentCredentials.userId, userId));
 }
 
-/** Atualiza somente senha temporária ainda não trocada (provisionamento). */
+/** Sincroniza senha temporária de conta presidente.* listada e força troca. */
 export async function updateTemporaryResidentPassword(userId: number, passwordHash: string) {
   const database = await getDb();
   if (!database) throw new Error("Database not available");
-  await database.update(residentCredentials).set({ passwordHash, mustChangePassword: true }).where(and(eq(residentCredentials.userId, userId), eq(residentCredentials.mustChangePassword, true)));
+  await database.update(residentCredentials).set({ passwordHash, mustChangePassword: true }).where(eq(residentCredentials.userId, userId));
 }
 
 export async function createPasswordResetCode(data: typeof passwordResetCodes.$inferInsert) {
