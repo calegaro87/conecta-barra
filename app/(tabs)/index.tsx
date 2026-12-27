@@ -1,7 +1,7 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { getCurrentPushToken } from "@/lib/push-token";
 import { router } from "expo-router";
-import { Alert, Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Linking, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Pressable } from "@/components/pressable";
 import { StatusBar } from "expo-status-bar";
 import { GradientHeader } from "@/components/gradient-header";
@@ -10,7 +10,8 @@ import { PrefeituraBadge } from "@/components/brand-logo";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { OfficialSocialLogo, type SocialNetwork } from "@/components/official-social-logo";
 import { QueryState } from "@/components/query-state";
-import { Reveal } from "@/components/ui-kit";
+import { Reveal, SkeletonCard } from "@/components/ui-kit";
+import { EmptyState, NeighborhoodPulse, OnboardingCard, ProgressSteps, UrgentCarousel } from "@/components/interactive";
 import { LiveDateTime } from "@/components/live-date-time";
 import { clearUserInfo, removeSessionToken } from "@/lib/_core/auth";
 import { useColors } from "@/hooks/use-colors";
@@ -43,6 +44,8 @@ export default function HomeScreen() {
 
   const urgent = useMemo(() => (announcements.data ?? []).filter((a) => a.category === "civil_defense" || a.category === "urgent").slice(0, 2), [announcements.data]);
   const latest = useMemo(() => (announcements.data ?? []).filter((a) => !urgent.includes(a)).slice(0, 3), [announcements.data, urgent]);
+  const [search,setSearch]=useState(""); const [onboard,setOnboard]=useState(0);
+  const quickFiltered=QUICK.filter(a=>!search || (a.title+a.hint).toLowerCase().includes(search.toLowerCase()));
   const firstName = (user?.name ?? "").trim().split(" ")[0] || "morador";
 
   const go = (path: string) => {
@@ -82,8 +85,12 @@ export default function HomeScreen() {
         </GradientHeader>
 
         <View style={styles.body}>
+<TextInput value={search} onChangeText={setSearch} placeholder="🔎 O que você precisa hoje?" placeholderTextColor={colors.muted} style={[styles.search,{backgroundColor:colors.surface,borderColor:colors.border,color:colors.foreground}]} />
+{!authed && <Pressable onPress={()=>setOnboard((onboard+1)%3)}><OnboardingCard step={onboard}/></Pressable>}
           {blocked && <View style={[styles.notice, { backgroundColor: colors.error + "18", borderColor: colors.error }]}><Text style={{ color: colors.error, fontWeight: "900" }}>Cadastro bloqueado</Text><Text style={{ color: colors.foreground, fontSize: 13, marginTop: 2 }}>Procure a gestão do Conecta Barra para regularizar o acesso.</Text></View>}
 
+          <UrgentCarousel items={[...urgent,...latest].slice(0,5)} onPress={()=>router.push("/announcements")}/>
+          {authed&&approved&&<NeighborhoodPulse bairro={bairro} requests={requests.data??[]} onPress={(id)=>router.push({pathname:"/(tabs)/requests",params:{requestId:String(id)}})}/>}
           {urgent.map((item) => (
             <Pressable key={item.id} accessibilityRole="button" onPress={() => router.push("/announcements")} style={[styles.alert, { backgroundColor: colors.error + "14", borderColor: colors.error }]}>
               <IconSymbol name="exclamationmark.triangle.fill" size={26} color={colors.error} />
@@ -92,7 +99,7 @@ export default function HomeScreen() {
           ))}
 
           <View style={styles.grid}>
-            {QUICK.map((action, index) => (
+            {quickFiltered.map((action, index) => (
               <Reveal key={action.title} delay={index * 70} style={{ width: "47.8%" }}>
               <Pressable accessibilityRole="button" accessibilityLabel={action.title} onPress={() => go(action.path)} style={({ pressed }) => [styles.card, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] }]}>
                 <View style={[styles.cardIcon, { backgroundColor: colors.primary + "16" }]}><IconSymbol name={action.icon} size={24} color={colors.primary} /></View>
@@ -106,10 +113,10 @@ export default function HomeScreen() {
           {authed && approved && !isAdmin && (
             <View style={{ gap: 10 }}>
               <View style={styles.panelHead}><Text style={[styles.sectionTitle, { color: colors.foreground }]}>Minhas solicitações</Text><Pressable onPress={() => router.push("/(tabs)/requests")}><Text style={{ color: colors.primary, fontWeight: "800" }}>Ver todas</Text></Pressable></View>
-              {requests.isLoading ? <QueryState colors={colors} loading compact loadingText="Carregando…" /> : (requests.data ?? []).length === 0 ? <Text style={{ color: colors.muted }}>Você ainda não fez solicitações. Toque em “Solicitar reparo”.</Text> : (requests.data ?? []).slice(0, 3).map((r) => (
+              {requests.isLoading ? <SkeletonCard/> : (requests.data ?? []).length === 0 ? <EmptyState emoji="🛠️" title="Nenhum pedido ainda" text="Solicite um reparo e acompanhe em tempo real." action="Solicitar reparo" onAction={()=>go("/request")}/> : (requests.data ?? []).slice(0, 3).map((r) => (
                 <Pressable key={r.id} onPress={() => router.push({ pathname: "/(tabs)/requests", params: { requestId: String(r.id) } })} style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                   <View style={{ flex: 1 }}><Text style={{ color: colors.foreground, fontWeight: "800" }}>{CATEGORY_LABELS[r.category] ?? r.category}</Text><Text style={{ color: colors.muted, fontSize: 12 }}>{requestProtocol(r.id, r.createdAt)} • {r.neighborhood ?? "sem bairro"}</Text></View>
-                  <Text style={[styles.status, { color: colors.primary, backgroundColor: colors.primary + "16" }]}>{STATUS_LABELS[r.status] ?? r.status}</Text>
+                  <ProgressSteps step={Math.max(0,["received","reviewing","forwarded","in_progress","completed"].indexOf(r.status))} label={STATUS_LABELS[r.status] ?? r.status}/><Text style={[styles.status, { color: colors.primary, backgroundColor: colors.primary + "16" }]}>{STATUS_LABELS[r.status] ?? r.status}</Text>
                 </Pressable>
               ))}
             </View>
@@ -159,7 +166,7 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: "row", gap: 8, marginTop: 16, flexWrap: "wrap" },
   pill: { backgroundColor: "#FFFFFF", borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10 },
   pillText: { color: "#062B5E", fontWeight: "900", fontSize: 13 },
-  body: { padding: 18, gap: 16 },
+  body: { padding: 18, gap: 16 }, search:{minHeight:54,borderWidth:1,borderRadius:18,paddingHorizontal:16,fontSize:15,fontWeight:"700"},
   notice: { borderWidth: 1, borderRadius: 20, padding: 14, shadowColor: "#0B3B8C", shadowOpacity: 0.08, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 2 },
   alert: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1.5, borderRadius: 20, padding: 14, shadowColor: "#0B3B8C", shadowOpacity: 0.08, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 2 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
