@@ -1,1 +1,50 @@
-"use strict";import*as s from"./db";import{hashPassword as l}from"./auth-helpers";import{existsSync as p,readFileSync as u}from"fs";function w(n){return n.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,".").replace(/^\.|\.$/g,"").slice(0,42)}export async function provisionNeighborhoodAdminsFromEnv(){const n="/etc/secrets/neighborhood-admin-credentials.json",d=process.env.NEIGHBORHOOD_ADMIN_CREDENTIALS_JSON?.trim()||(p(n)?u(n,"utf8").trim():"");if(!d)return{enabled:!1,created:0,existing:0};let c;try{const e=JSON.parse(d);if(!Array.isArray(e))throw new Error("o valor precisa ser uma lista");c=e.map((t,o)=>{if(!t||typeof t!="object")throw new Error(`item ${o+1} inválido`);const r=t,h=typeof r.neighborhood=="string"?r.neighborhood.trim():"",m=typeof r.username=="string"?r.username.trim().toLowerCase():"",g=typeof r.password=="string"?r.password:"";if(!h||!m||!g)throw new Error(`item ${o+1} incompleto`);return{neighborhood:h,username:m,password:g}})}catch(e){throw new Error(`NEIGHBORHOOD_ADMIN_CREDENTIALS_JSON inválido: ${e instanceof Error?e.message:String(e)}`)}let i=0,a=0;for(const e of c){if(await s.getResidentCredentialByUsername(e.username)){a+=1;continue}const o=`admin_bairro_${w(e.neighborhood)}`;await s.upsertUser({openId:o,name:`Presidente — ${e.neighborhood}`,loginMethod:"local-neighborhood-admin",role:"admin",residentStatus:"approved",lastSignedIn:new Date});const r=await s.getUserByOpenId(o);if(!r)throw new Error(`não foi possível criar a conta de ${e.neighborhood}`);await s.createResidentCredential({userId:r.id,username:e.username,passwordHash:await l(e.password),address:`Administração do bairro ${e.neighborhood}`,neighborhood:e.neighborhood,phone:"00000000000",sex:"prefer_not_to_say",email:null,emailVerifiedAt:new Date}),i+=1}return console.log(`[Provisionamento] contas administrativas por bairro: ${i} criadas, ${a} já existentes.`),{enabled:!0,created:i,existing:a}}
+import * as db from "./db";
+import { hashPassword } from "./auth-helpers";
+import { existsSync, readFileSync } from "fs";
+
+function slug(value: string) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, ".").replace(/^\.|\.$/g, "").slice(0, 42);
+}
+
+export async function provisionNeighborhoodAdminsFromEnv() {
+  const secretPath = "/etc/secrets/neighborhood-admin-credentials.json";
+  const raw = process.env.NEIGHBORHOOD_ADMIN_CREDENTIALS_JSON?.trim() || (existsSync(secretPath) ? readFileSync(secretPath, "utf8").trim() : "");
+  if (!raw) return { enabled: false, created: 0, existing: 0, updated: 0 };
+  let items: { neighborhood: string; username: string; password: string }[];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) throw new Error("o valor precisa ser uma lista");
+    items = parsed.map((item: any, index: number) => {
+      const neighborhood = typeof item?.neighborhood === "string" ? item.neighborhood.trim() : "";
+      const username = typeof item?.username === "string" ? item.username.trim().toLowerCase() : "";
+      const password = typeof item?.password === "string" ? item.password : "";
+      if (!neighborhood || !username || !password) throw new Error(`item ${index + 1} incompleto`);
+      return { neighborhood, username, password };
+    });
+  } catch (error) {
+    throw new Error(`NEIGHBORHOOD_ADMIN_CREDENTIALS_JSON inválido: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  let created = 0, existing = 0, updated = 0;
+  for (const item of items) {
+    const credential = await db.getResidentCredentialByUsername(item.username);
+    if (credential) {
+      existing += 1;
+      // Contas presidente.* listadas: sincroniza a senha temporária sempre,
+      // mesmo se mustChangePassword estiver false (criadas antes da coluna),
+      // e marca troca obrigatória no primeiro acesso.
+      if (item.username.startsWith("presidente.")) {
+        await db.updateTemporaryResidentPassword(credential.userId, await hashPassword(item.password));
+        updated += 1;
+      }
+      continue;
+    }
+    const openId = `admin_bairro_${slug(item.neighborhood)}`;
+    await db.upsertUser({ openId, name: `Presidente — ${item.neighborhood}`, loginMethod: "local-neighborhood-admin", role: "admin", residentStatus: "approved", lastSignedIn: new Date() });
+    const user = await db.getUserByOpenId(openId);
+    if (!user) throw new Error(`não foi possível criar a conta de ${item.neighborhood}`);
+    await db.createResidentCredential({ userId: user.id, username: item.username, passwordHash: await hashPassword(item.password), address: `Administração do bairro ${item.neighborhood}`, neighborhood: item.neighborhood, phone: "00000000000", sex: "prefer_not_to_say", email: null, emailVerifiedAt: new Date(), mustChangePassword: true });
+    created += 1;
+  }
+  console.log(`[Provisionamento] contas administrativas por bairro: ${created} criadas, ${existing} já existentes, ${updated} senhas temporárias atualizadas.`);
+  return { enabled: true, created, existing, updated };
+}

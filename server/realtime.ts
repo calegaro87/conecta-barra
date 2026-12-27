@@ -26,8 +26,8 @@ export function emit(target: RealtimeTarget) {
     const match =
       target.everyone ||
       (target.userIds?.includes(client.userId) ?? false) ||
-      (target.admins && client.role === "admin") ||
-      (target.neighborhood !== undefined && (client.role === "admin" || target.neighborhood === null || client.neighborhood === target.neighborhood));
+      (target.admins && client.role === "admin" && (!target.neighborhood || !client.neighborhood || client.neighborhood === target.neighborhood)) ||
+      (target.neighborhood !== undefined && (target.neighborhood === null ? (client.role !== "admin" || !client.neighborhood) : (!client.neighborhood && client.role === "admin") || client.neighborhood === target.neighborhood));
     if (match) { try { client.ws.send(payload); } catch { /* socket morrendo: o ping/close remove */ } }
   }
 }
@@ -65,7 +65,7 @@ export function attachRealtime(server: Server) {
         if (message.type !== "auth" || !message.token) throw new Error("bad auth");
         const user = await sdk.authenticateToken(message.token);
         if (user.role === "user" && user.residentStatus === "blocked") throw new Error("not allowed");
-        const neighborhood = user.role === "user" ? await db.getUserNeighborhood(user.id).catch(() => null) : null;
+        const neighborhood = await db.getUserNeighborhood(user.id).catch(() => null);
         client = { ws, userId: user.id, role: user.role, neighborhood, alive: true, limited: false };
         // Limita conexões por usuário (aparelho antigo "preso" não acumula): fecha as mais antigas.
         const mine = [...clients].filter((item) => item.userId === user.id);

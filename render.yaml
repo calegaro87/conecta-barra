@@ -3,7 +3,7 @@
 # digite o valor no painel — nenhum segredo ou conta fica gravado aqui.
 services:
   - type: web
-    name: conecta-barra-api          # o nome vira parte do endereço: https://<nome>.onrender.com (troque se estiver ocupado)
+    name: conecta-barra          # o nome vira parte do endereço: https://<nome>.onrender.com (troque se estiver ocupado)
     runtime: docker                  # usa o Dockerfile da raiz (imagem enxuta só do servidor)
     dockerfilePath: ./Dockerfile
     plan: free                       # gratuito: hiberna após ~15 min sem acessos (veja keep-alive no guia, passo 10)

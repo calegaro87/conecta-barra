@@ -27,7 +27,7 @@ async function main() {
     const user = await db.getUserByOpenId(openId);
     if (!user) throw new Error(`Não foi possível criar o usuário administrativo de ${neighborhood.name}.`);
     const clearPassword = password();
-    await db.createResidentCredential({ userId: user.id, username, passwordHash: await hashPassword(clearPassword), address: `Administração do bairro ${neighborhood.name}`, neighborhood: neighborhood.name, phone: "00000000000", sex: "prefer_not_to_say", email: null, emailVerifiedAt: new Date() });
+    await db.createResidentCredential({ userId: user.id, username, passwordHash: await hashPassword(clearPassword), address: `Administração do bairro ${neighborhood.name}`, neighborhood: neighborhood.name, phone: "00000000000", sex: "prefer_not_to_say", email: null, emailVerifiedAt: new Date(), mustChangePassword: true });
     output.push({ neighborhood: neighborhood.name, username, password: clearPassword, status: "criada" });
   }
   console.log(JSON.stringify(output, null, 2));

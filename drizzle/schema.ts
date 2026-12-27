@@ -22,6 +22,7 @@ export const residentCredentials = mysqlTable("resident_credentials", {
   userId: int("userId").notNull(),
   username: varchar("username", { length: 64 }).notNull().unique(),
   passwordHash: varchar("passwordHash", { length: 255 }).notNull(),
+  mustChangePassword: boolean("mustChangePassword").default(false).notNull(),
   address: text("address"),
   cep: varchar("cep", { length: 9 }),
   street: varchar("street", { length: 255 }),
